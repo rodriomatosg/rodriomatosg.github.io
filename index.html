@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RodroMUS · IA, datos y música</title>
+<meta name="description" content="Rodrigo Omatos. Machine learning y datos para música, producción de techno y estudio con sintes y modular.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/departure-mono@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/600.css">
+<style>
+  :root {
+    --text: #dfe5ec;
+    --dim: #8f9aa8;
+    --rule: rgba(223, 229, 236, .16);
+    --user: #7cc3e0;
+    --path: #bba6ea;
+    --cursor: #e9d46b;
+    --voz: #f4b39c;
+    --bateria: #e9d46b;
+    --bajo: #7cc3e0;
+    --resto: #bba6ea;
+    --pixel: "Departure Mono", ui-monospace, monospace;
+    --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { background: #0a0c10; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font: 400 15.5px/1.65 var(--mono);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Fondo: SRAM de un microcontrolador tipo STM32 al microscopio electrónico */
+  .bg {
+    position: fixed; inset: 0; z-index: -2;
+    background: url("img/sram-stm32.jpg") center / cover no-repeat;
+    filter: grayscale(1) contrast(1.1);
+  }
+  .bg::after {
+    content: ""; position: absolute; inset: 0;
+    background:
+      linear-gradient(90deg, rgba(8, 10, 14, .93) 0%, rgba(8, 10, 14, .82) 55%, rgba(8, 10, 14, .6) 100%);
+  }
+  .scan {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px);
+  }
+  a { color: var(--user); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--cursor); outline-offset: 2px; }
+  .term { max-width: 920px; padding: 0 32px 64px clamp(20px, 7vw, 96px); }
+
+  /* Arranque */
+  .boot { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 48px 0; }
+  .boot.compact { min-height: 0; padding: 40px 0 8px; }
+  .title {
+    font: 400 clamp(56px, 13vw, 168px)/0.9 var(--pixel);
+    letter-spacing: -0.02em; margin: 0; white-space: nowrap;
+    text-shadow: 0 0 22px rgba(223, 229, 236, .22);
+  }
+  .boot.compact .title { font-size: clamp(36px, 6vw, 64px); }
+  .cursor { color: var(--cursor); animation: blink 1.05s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .menu { margin-top: 40px; font-family: var(--pixel); font-size: clamp(17px, 2vw, 21px); }
+  .boot.compact .menu { margin-top: 18px; }
+  .line { margin: 0; }
+  .prompt .u { color: var(--user); }
+  .prompt .p { color: var(--path); }
+  .menu ul { list-style: none; margin: 10px 0 0; padding: 0; }
+  .menu li { opacity: 1; }
+  .menu li.wait { opacity: 0; }
+  .menu button {
+    background: none; border: 0; padding: 5px 0; color: var(--text); font: inherit; cursor: pointer;
+    display: flex; gap: 18px; text-align: left;
+  }
+  .menu button .k { color: var(--dim); }
+  .menu button .d { color: var(--c); }
+  .menu button:hover .d, .menu button[aria-current="true"] .d { text-decoration: underline; text-underline-offset: 4px; }
+  .menu button small { font: 400 14px/1.4 var(--mono); color: var(--dim); align-self: center; }
+  .cli { display: flex; gap: 10px; align-items: baseline; margin-top: 18px; font-family: var(--pixel); font-size: clamp(17px, 2vw, 21px); }
+  .cli input {
+    flex: 1; min-width: 0; background: none; border: 0; color: var(--text); font: inherit; caret-color: var(--cursor); padding: 0;
+  }
+  .cli input:focus { outline: none; }
+  .hint { font-size: 13.5px; color: var(--dim); margin: 8px 0 0; }
+  .out { font-size: 14.5px; color: var(--dim); white-space: pre-wrap; margin: 8px 0 0; }
+
+  /* Secciones */
+  .panel { padding-top: 28px; border-top: 1px dashed var(--rule); margin-top: 28px; }
+  .panel[hidden] { display: none; }
+  .cmd { font-family: var(--pixel); font-size: 17px; margin: 0 0 22px; }
+  .panel h2 { font: 400 clamp(30px, 4.4vw, 46px)/1.05 var(--pixel); margin: 0 0 10px; color: var(--c); }
+  .panel .sub { color: var(--dim); margin: 0 0 34px; max-width: 62ch; }
+  .back { display: inline-block; margin-top: 40px; font-family: var(--pixel); font-size: 17px; }
+
+  .item { padding: 22px 0 26px; border-top: 1px solid var(--rule); }
+  .item h3 { font: 600 18px/1.4 var(--mono); margin: 0 0 4px; }
+  .meta { color: var(--dim); font-size: 14px; margin: 0 0 12px; }
+  .item p { margin: 0 0 12px; max-width: 70ch; }
+  .tags { color: var(--dim); font-size: 14px; }
+  .links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 14px; }
+  .links a::before { content: "["; color: var(--dim); }
+  .links a::after { content: "]"; color: var(--dim); }
+
+  /* Mezclador de pistas */
+  .mixer { margin: 18px 0 6px; border: 1px solid var(--rule); background: rgba(8, 10, 14, .55); padding: 14px 16px 10px; }
+  .mixer-head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; font-size: 14px; color: var(--dim); }
+  .play {
+    flex: none; font: 400 16px/1 var(--pixel); color: #0a0c10; background: var(--text);
+    border: 0; padding: 8px 12px; cursor: pointer;
+  }
+  .lanes { position: relative; }
+  .lane {
+    display: grid; grid-template-columns: 86px 1fr; align-items: center; gap: 12px;
+    width: 100%; padding: 3px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  }
+  .lane .n { font: 400 15px var(--pixel); color: var(--c); }
+  .lane canvas { width: 100%; height: 34px; display: block; }
+  .lane.muted .n { color: var(--dim); text-decoration: line-through; }
+  .lane.muted canvas { opacity: .2; }
+  .playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--cursor); opacity: 0; pointer-events: none; }
+  .mixer .status { font-size: 13px; color: var(--dim); margin: 6px 0 0; }
+  .mixer .status.err { color: var(--cursor); }
+
+  /* Música */
+  .ket { font: 400 clamp(52px, 9vw, 104px)/1 var(--pixel); margin: 28px 0 22px; color: var(--text); white-space: nowrap; }
+  .ket span { color: var(--resto); }
+  table { border-collapse: collapse; width: 100%; max-width: 680px; font-size: 15px; }
+  th { text-align: left; font-weight: 400; color: var(--dim); padding: 6px 16px 6px 0; border-bottom: 1px solid var(--rule); }
+  td { padding: 9px 16px 9px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  td.st { color: var(--dim); white-space: nowrap; }
+  .release { padding: 14px 0 18px; border-bottom: 1px solid var(--rule); max-width: 680px; }
+  .release h4 { font: 400 22px/1.3 var(--pixel); margin: 0 0 2px; }
+  .release h4 a { color: var(--text); }
+  .release .meta { margin: 0 0 10px; }
+  .bc { border: 0; width: 100%; height: 120px; display: block; }
+  .embed { margin-top: 22px; border: 1px dashed var(--rule); padding: 36px 20px; color: var(--dim); max-width: 680px; font-size: 14px; }
+
+  /* Estudio */
+  .tree { font: 400 15px/1.75 var(--mono); margin: 0; white-space: pre; overflow-x: auto; }
+  .tree .g { color: var(--dim); }
+  .tree .dir { color: var(--c); }
+  .tree .note { color: var(--dim); }
+
+  /* Sobre mí */
+  .who p { max-width: 66ch; margin: 0 0 14px; }
+  .ls { font-size: 15px; margin-top: 26px; }
+  .ls div { display: grid; grid-template-columns: 150px 1fr; padding: 6px 0; border-bottom: 1px solid var(--rule); }
+  .ls span { color: var(--dim); }
+
+  footer { margin-top: 72px; font-size: 12.5px; color: var(--dim); max-width: 70ch; }
+  footer a { color: var(--dim); text-decoration: underline; }
+
+  @media (max-width: 640px) {
+    body { font-size: 14.5px; }
+    .menu button { gap: 12px; flex-wrap: wrap; }
+    .menu button small { flex-basis: 100%; margin-left: 30px; margin-top: -4px; }
+    .lane { grid-template-columns: 70px 1fr; }
+    .ls div { grid-template-columns: 110px 1fr; }
+    .tree { font-size: 13px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<div class="scan" aria-hidden="true"></div>
+
+<main class="term">
+  <header class="boot" id="boot">
+    <h1 class="title" aria-label="RodroMUS"><span id="typed" aria-hidden="true"></span><span class="cursor" aria-hidden="true">_</span></h1>
+
+    <div class="menu" id="menu" hidden>
+      <p class="line prompt"><span class="u">rodro@mus</span>:<span class="p">~</span>$ ls</p>
+      <ul>
+        <li><button data-go="ml" style="--c: var(--bajo)"><span class="k">1</span><span class="d">ia_aplicada_a_musica/</span><small>Deep learning y audio</small></button></li>
+        <li><button data-go="musica" style="--c: var(--resto)"><span class="k">2</span><span class="d">mi_musica/</span><small>Mis discos y el proyecto Dirac</small></button></li>
+        <li><button data-go="estudio" style="--c: var(--bateria)"><span class="k">3</span><span class="d">mi_estudio/</span><small>Sintes, modular y equipo</small></button></li>
+        <li><button data-go="sobre" style="--c: var(--voz)"><span class="k">4</span><span class="d">sobre_mi/</span><small>Quién soy y cómo contactarme</small></button></li>
+      </ul>
+      <form class="cli" id="cli" autocomplete="off">
+        <label for="cmd" class="prompt"><span class="u">rodro@mus</span>:<span class="p">~</span>$</label>
+        <input id="cmd" name="cmd" spellcheck="false" aria-describedby="hint">
+      </form>
+      <p class="hint" id="hint">Pulsa una carpeta o escribe un número del 1 al 4. Escribe <code>help</code> para ver más comandos.</p>
+      <p class="out" id="out" aria-live="polite"></p>
+    </div>
+  </header>
+
+  <!-- 1. IA aplicada a la música -->
+  <section class="panel" id="ml" style="--c: var(--bajo)" hidden aria-labelledby="ml-t">
+    <p class="cmd prompt"><span class="u">rodro@mus</span>:<span class="p">~</span>$ cd ia_aplicada_a_musica</p>
+    <h2 id="ml-t">IA aplicada a la música</h2>
+    <p class="sub">Proyectos de inteligencia artificial y machine learning aplicados al audio y la música.</p>
+
+    <article class="item">
+      <h3>separacion_fuentes/</h3>
+      <p class="meta">Trabajo Fin de Grado, UC3M, 2026. Calificación 9,7.</p>
+      <p>Una red neuronal U-Net que separa una canción en voz, batería, bajo y resto. Escucha aquí la demo; el código y la memoria están en GitHub y el modelo se puede descargar desde Hugging Face.</p>
+
+      <div class="mixer" aria-label="Demo de separación de fuentes">
+        <div class="mixer-head">
+          <button class="play" id="play" aria-label="Reproducir la demo">play</button>
+          <span>Pulsa una pista para silenciarla y escucha lo que ha aislado la red.</span>
+        </div>
+        <div class="lanes" id="lanes">
+          <button class="lane" data-stem="voz" style="--c: var(--voz)"><span class="n">voz</span><canvas></canvas></button>
+          <button class="lane" data-stem="bateria" style="--c: var(--bateria)"><span class="n">batería</span><canvas></canvas></button>
+          <button class="lane" data-stem="bajo" style="--c: var(--bajo)"><span class="n">bajo</span><canvas></canvas></button>
+          <button class="lane" data-stem="resto" style="--c: var(--resto)"><span class="n">resto</span><canvas></canvas></button>
+          <div class="playhead" id="playhead"></div>
+        </div>
+        <p class="status" id="status">Moosmusic, «Big Dummy Shake» (MUSDB18-HQ), 20 segundos.</p>
+      </div>
+      <div class="links">
+        <a href="https://github.com/rodriomatosg/separacion-fuentes-musicales">código y memoria</a>
+        <a href="https://rodriomatosg.github.io/separacion-fuentes-musicales/">demo completa</a>
+        <a href="https://huggingface.co/Romatos/unetmag-separacion-fuentes">descargar el modelo</a>
+      </div>
+    </article>
+    <a class="back" href="#" data-back>cd ..</a>
+  </section>
+
+  <!-- 2. Mi música -->
+  <section class="panel" id="musica" style="--c: var(--resto)" hidden aria-labelledby="mu-t">
+    <p class="cmd prompt"><span class="u">rodro@mus</span>:<span class="p">~</span>$ cd mi_musica</p>
+    <h2 id="mu-t">Mi música</h2>
+    <p class="sub">Publico como Rodro: techno repetitivo y funcional, hecho con sintes modulares y cajas de ritmos.</p>
+
+    <article class="item">
+      <h3>discos/</h3>
+      <div class="release">
+        <h4><a href="https://diractapes.bandcamp.com/album/monolith-drc002">Monolith</a></h4>
+        <p class="meta">Dirac Tapes, DRC002. Álbum, 6 temas. 25 de septiembre de 2026.</p>
+        <iframe class="bc" title="Reproductor de Bandcamp: Monolith" loading="lazy" src="https://bandcamp.com/EmbeddedPlayer/album=3681628819/size=large/bgcol=333333/linkcol=bba6ea/tracklist=false/artwork=small/transparent=true/" seamless><a href="https://diractapes.bandcamp.com/album/monolith-drc002">Monolith</a></iframe>
+      </div>
+      <div class="release">
+        <h4><a href="https://diractapes.bandcamp.com/album/ricercata-drc001">Ricercata</a></h4>
+        <p class="meta">Dirac Tapes, DRC001. Álbum, 7 temas. 6 de agosto de 2026.</p>
+        <iframe class="bc" title="Reproductor de Bandcamp: Ricercata" loading="lazy" src="https://bandcamp.com/EmbeddedPlayer/album=431909682/size=large/bgcol=333333/linkcol=bba6ea/tracklist=false/artwork=small/transparent=true/" seamless><a href="https://diractapes.bandcamp.com/album/ricercata-drc001">Ricercata</a></iframe>
+      </div>
+      <div class="release">
+        <h4><a href="https://brumatechno.bandcamp.com/album/presencias-extranas-ep">Presencias Extrañas EP</a></h4>
+        <p class="meta">BRUMA. EP, 2 temas. 29 de mayo de 2026.</p>
+        <iframe class="bc" title="Reproductor de Bandcamp: Presencias Extrañas EP" loading="lazy" src="https://bandcamp.com/EmbeddedPlayer/album=626634172/size=large/bgcol=333333/linkcol=bba6ea/tracklist=false/artwork=small/transparent=true/" seamless><a href="https://brumatechno.bandcamp.com/album/presencias-extranas-ep">Presencias Extrañas EP</a></iframe>
+      </div>
+    </article>
+
+    <article class="item">
+      <h3>proyecto_dirac/</h3>
+      <p class="ket" aria-label="Dirac"><span>|</span>DIRAC<span>⟩</span></p>
+      <p>Dirac Tapes es mi propio sello de techno hipnótico, desde Logroño. Ricercata y Monolith son sus dos primeros lanzamientos. El logo usa la notación bra-ket de Dirac, la de la mecánica cuántica.</p>
+      <div class="links"><a href="https://diractapes.bandcamp.com/">dirac tapes en bandcamp</a></div>
+    </article>
+    <a class="back" href="#" data-back>cd ..</a>
+  </section>
+
+  <!-- 3. Mi estudio -->
+  <section class="panel" id="estudio" style="--c: var(--bateria)" hidden aria-labelledby="es-t">
+    <p class="cmd prompt"><span class="u">rodro@mus</span>:<span class="p">~</span>$ tree mi_estudio</p>
+    <h2 id="es-t">Mi estudio</h2>
+    <p class="sub">Así suena por dentro: el modular, los sintes y lo que hay entre ellos y los altavoces.</p>
+<pre class="tree"><span class="dir">mi_estudio/</span>
+<span class="g">├──</span> <span class="dir">eurorack/</span>
+<span class="g">│   ├──</span> Make Noise DPO        <span class="note">oscilador complejo, con un ADSR al expo</span>
+<span class="g">│   ├──</span> Make Noise Wogglebug  <span class="note">fuente de aleatoriedad</span>
+<span class="g">│   ├──</span> Make Noise René       <span class="note">secuenciador cartesiano</span>
+<span class="g">│   ├──</span> Vermona fourMulator   <span class="note">cuatro LFO sincronizados a reloj externo</span>
+<span class="g">│   └──</span> Mutable Instruments   <span class="note">varios módulos</span>
+<span class="g">├──</span> <span class="dir">sintes/</span>
+<span class="g">│   ├──</span> Korg Volca FM         <span class="note">FM de seis operadores, al estilo del DX7</span>
+<span class="g">│   ├──</span> Elektron Model:Cycles <span class="note">tocado desde Ableton como un teclado</span>
+<span class="g">│   └──</span> Vital                 <span class="note">wavetable en el ordenador</span>
+<span class="g">└──</span> <span class="dir">estudio/</span>
+<span class="g">    ├──</span> Ableton Live
+<span class="g">    ├──</span> PreSonus Studio 1824c <span class="note">interfaz de audio</span>
+<span class="g">    └──</span> Sennheiser HD 25 y Beyerdynamic DT 990
+</pre>
+    <!-- Aquí puedes añadir fotos del setup: <img src="img/setup.jpg" alt="Mi estudio"> -->
+    <a class="back" href="#" data-back>cd ..</a>
+  </section>
+
+  <!-- 4. Sobre mí -->
+  <section class="panel who" id="sobre" style="--c: var(--voz)" hidden aria-labelledby="so-t">
+    <p class="cmd prompt"><span class="u">rodro@mus</span>:<span class="p">~</span>$ whoami</p>
+    <h2 id="so-t">Rodrigo Omatos</h2>
+    <p>Ingeniero de telecomunicación, especialidad en imagen y sonido, por la Universidad Carlos III de Madrid. Ahora estudio el Máster en Inteligencia Artificial de UNIR, con asignaturas de procesamiento del lenguaje natural, aprendizaje automático, visión artificial y razonamiento y planificación automática.</p>
+    <p>Trabajo como especialista en sistemas en Konica Minolta, con infraestructura on-premise y en la nube. Antes estuve en Olympic Broadcasting Services durante los Juegos de París 2024.</p>
+    <p>Me interesa todo lo que junta la IA, los datos y el audio.</p>
+    <div class="ls">
+      <!-- Pendiente: enlace del CV y URL de tu perfil de LinkedIn (linkedin.com/in/...) -->
+      <div><span>linkedin</span><a href="https://www.linkedin.com/in/rodrigo-omatos-garcia-67a38027b/">perfil</a></div>
+      <div><span>github</span><a href="https://github.com/rodriomatosg">github.com/rodriomatosg</a></div>
+      <div><span>huggingface</span><a href="https://huggingface.co/Romatos">huggingface.co/Romatos</a></div>
+      <div><span>bandcamp</span><a href="https://diractapes.bandcamp.com/">diractapes.bandcamp.com</a></div>
+      <div><span>correo</span><a href="mailto:rodriomatosg@gmail.com">rodriomatosg@gmail.com</a></div>
+    </div>
+    <a class="back" href="#" data-back>cd ..</a>
+  </section>
+
+  <footer>
+    Rodrigo Omatos García, 2026.<br>
+    Fondo: celdas SRAM de un microcontrolador tipo STM32 vistas al microscopio electrónico de barrido.
+    <a href="https://commons.wikimedia.org/wiki/File:SRAM_of_STM32-like_controller.tif">«SRAM of STM32-like controller»</a>, Wikimedia Commons.
+    <!-- Completa aquí el autor y la licencia tal como aparecen en la página de Wikimedia -->
+  </footer>
+</main>
+
+<script>
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SECTIONS = { ml: "ml", musica: "musica", estudio: "estudio", sobre: "sobre" };
+const ALIASES = {
+  "1": "ml", "ml": "ml", "ia": "ml", "ia_aplicada_a_musica": "ml", "tfg": "ml",
+  "2": "musica", "musica": "musica", "música": "musica", "mi_musica": "musica", "dirac": "musica",
+  "3": "estudio", "estudio": "estudio", "mi_estudio": "estudio", "sintes": "estudio",
+  "4": "sobre", "sobre": "sobre", "sobre_mi": "sobre", "whoami": "sobre", "contacto": "sobre"
+};
+const boot = document.getElementById("boot"), menu = document.getElementById("menu");
+const typed = document.getElementById("typed"), out = document.getElementById("out");
+const cmd = document.getElementById("cmd");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function intro() {
+  const word = "RodroMUS";
+  if (reduce) { typed.textContent = word; menu.hidden = false; return; }
+  await sleep(500);
+  for (const ch of word) { typed.textContent += ch; await sleep(95 + Math.random() * 90); }
+  await sleep(550);
+  const items = [...menu.querySelectorAll("li")];
+  items.forEach(li => li.classList.add("wait"));
+  menu.hidden = false;
+  for (const li of items) { await sleep(110); li.classList.remove("wait"); }
+}
+
+function open(id, push = true) {
+  Object.keys(SECTIONS).forEach(k => {
+    document.getElementById(k).hidden = k !== id;
+  });
+  menu.querySelectorAll("button[data-go]").forEach(b => b.setAttribute("aria-current", String(b.dataset.go === id)));
+  boot.classList.add("compact");
+  if (push) history.pushState(null, "", "#" + id);
+  const sec = document.getElementById(id);
+  sec.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  if (id === "ml") requestAnimationFrame(drawAll);
+}
+function home(push = true) {
+  Object.keys(SECTIONS).forEach(k => document.getElementById(k).hidden = true);
+  menu.querySelectorAll("button[data-go]").forEach(b => b.setAttribute("aria-current", "false"));
+  boot.classList.remove("compact");
+  if (push) history.pushState(null, "", location.pathname);
+  scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+}
+
+menu.querySelectorAll("button[data-go]").forEach(b => b.addEventListener("click", () => open(b.dataset.go)));
+document.querySelectorAll("[data-back]").forEach(a => a.addEventListener("click", e => { e.preventDefault(); home(); }));
+addEventListener("popstate", () => { const h = location.hash.slice(1); h in SECTIONS ? open(h, false) : home(false); });
+
+document.getElementById("cli").addEventListener("submit", e => {
+  e.preventDefault();
+  const raw = cmd.value.trim().toLowerCase(); cmd.value = "";
+  const arg = raw.replace(/^(cd|cat|open|tree)\s+/, "").replace(/\/$/, "");
+  if (!raw) return;
+  if (raw === "help") {
+    out.textContent = "ls          lista las carpetas\ncd <carpeta> abre una carpeta (o escribe su número)\nwhoami      quién soy\nclear       limpia la pantalla\ncd ..       vuelve al inicio";
+  } else if (raw === "ls") {
+    out.textContent = "ia_aplicada_a_musica/  mi_musica/  mi_estudio/  sobre_mi/";
+  } else if (raw === "clear" || raw === "cd .." || raw === "cd" || raw === "cd ~") {
+    out.textContent = ""; home();
+  } else if (ALIASES[arg]) {
+    out.textContent = ""; open(ALIASES[arg]);
+  } else if (raw.startsWith("sudo")) {
+    out.textContent = "rodro no está en el archivo sudoers. Este incidente será reportado.";
+  } else {
+    out.textContent = `${raw}: orden no encontrada. Escribe help.`;
+  }
+});
+addEventListener("keydown", e => {
+  if (document.activeElement === cmd || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (["1", "2", "3", "4"].includes(e.key) && !menu.hidden) open(ALIASES[e.key]);
+  if (e.key === "Escape") home();
+});
+
+intro().then(() => {
+  const h = location.hash.slice(1);
+  if (h in SECTIONS) open(h, false);
+});
+
+/* Mezclador de pistas de la demo del TFG */
+const PEAKS = {"voz":[0.52,0.49,0.79,0.82,0.61,0.57,0.86,0.83,0.48,0.78,0.78,0.69,0.49,1.0,0.92,0.48,0.37,0.24,0.4,0.46,0.4,0.4,0.57,0.56,0.3,0.17,0.82,0.53,0.17,0.47,0.9,0.5,0.29,0.93,0.74,0.46,0.73,0.73,0.61,0.24,0.58,0.33,0.18,0.8,0.82,0.6,0.48,0.99,0.54,0.17,0.46,0.55,0.58,0.43,0.66,0.51,0.33,0.35,0.44,0.38,0.28,0.2,0.18,0.16,0.17,0.17,0.17,0.16,0.16,0.2,0.19,0.16,0.16,0.17,0.17,0.2,0.7,0.76,0.75,0.55,0.4,0.5,0.53,0.36,0.38,0.57,0.5,0.43,0.42,0.4,0.24,0.3,0.3,0.19,0.22,0.17,0.17,0.16,0.32,0.19,0.2,0.2,0.2,0.2,0.2,0.31,0.19,0.23,0.46,0.5,0.43,0.4,0.79,0.79,0.54,0.71,0.81,0.71,0.34,0.39,0.47,0.31,0.71,0.81,0.66,0.43,0.65,0.45,0.29,0.58,0.46,0.25,0.44,0.46,0.61,0.71,0.55,0.19,0.17,0.94,0.89,0.7,0.51,0.41,0.48,0.51,0.89,0.83,0.81,0.74,0.71,0.42,0.24,0.47,0.66,0.63,0.76,0.48,0.38,0.26],"bateria":[0.25,0.19,0.39,0.16,0.15,0.75,0.71,0.72,0.71,0.48,0.16,0.15,0.66,0.87,0.2,0.4,0.28,0.16,0.14,0.7,0.53,0.14,0.34,0.24,0.57,0.73,0.87,0.43,0.18,0.42,0.24,0.13,0.4,0.85,0.59,0.8,0.55,0.23,0.14,0.48,0.85,0.34,0.21,0.34,0.15,0.14,0.64,0.83,0.55,0.73,0.37,0.45,0.94,0.76,0.83,0.87,0.88,0.42,0.34,0.26,0.58,0.95,0.94,0.59,0.46,0.34,0.32,0.85,0.84,0.79,0.62,0.4,0.42,0.28,0.79,0.55,0.4,0.46,0.47,0.77,0.78,1.0,0.51,0.3,0.44,0.3,0.32,0.54,0.82,0.67,0.87,0.5,0.34,0.25,0.73,0.96,0.68,0.93,0.45,0.39,0.32,0.62,0.77,0.84,0.66,0.54,0.65,0.94,0.74,1.0,0.49,0.43,0.36,0.14,0.13,0.82,0.74,0.86,0.51,0.33,0.14,0.18,0.82,0.55,0.19,0.49,0.22,0.14,0.42,0.77,0.27,0.15,0.32,0.17,0.75,0.72,0.96,0.46,0.24,0.33,0.16,0.14,0.65,0.75,0.58,1.0,0.5,0.18,0.12,0.63,0.77,0.26,0.21,0.32,0.14,0.13,0.71,0.78,0.73,0.55],"bajo":[0.76,0.97,0.75,0.47,0.93,0.86,0.51,0.8,0.76,0.44,0.68,0.97,0.82,0.73,0.84,0.87,0.41,0.7,0.91,0.7,0.51,0.93,0.74,0.26,0.74,0.74,0.84,0.63,0.83,0.82,0.29,0.87,0.92,0.7,0.72,0.78,0.73,0.22,0.86,0.87,0.64,0.69,0.94,0.69,0.55,0.9,0.84,0.42,0.89,0.74,0.57,0.6,0.74,0.79,0.76,0.8,0.81,0.99,0.92,0.84,0.8,0.65,0.85,0.8,0.7,0.71,0.63,0.75,0.71,0.84,0.86,0.77,0.74,0.81,0.8,0.71,0.62,0.7,0.78,0.8,0.8,0.79,0.8,0.8,0.79,0.67,0.78,0.63,0.64,0.71,0.64,0.69,0.74,0.9,0.83,0.69,0.72,0.81,0.81,0.81,0.73,0.71,0.68,0.82,0.84,0.67,0.68,0.85,0.82,0.67,0.75,0.85,0.6,0.76,0.91,0.72,0.42,0.77,0.63,0.32,0.84,0.95,0.77,0.77,0.89,0.89,0.26,0.85,0.91,0.64,0.7,0.98,0.7,0.52,0.87,0.63,0.76,0.83,0.98,0.78,0.43,0.93,0.82,0.4,0.7,0.67,0.44,0.65,0.99,0.82,0.84,0.89,1.0,0.55,0.72,0.96,0.72,0.29,0.87,0.62],"resto":[0.51,0.56,0.46,0.24,0.54,0.53,0.19,0.43,0.57,0.4,0.37,0.57,0.51,0.54,0.49,0.51,0.37,0.51,0.59,0.44,0.24,0.51,0.52,0.38,0.48,0.58,0.55,0.59,0.56,0.53,0.35,0.5,0.55,0.38,0.36,0.57,0.49,0.27,0.53,0.56,0.6,0.57,0.63,0.59,0.35,0.57,0.57,0.27,0.47,0.6,0.54,0.41,0.58,0.79,0.9,0.92,0.96,1.0,0.98,0.86,0.92,0.95,0.92,0.94,0.92,0.92,0.94,0.89,0.89,0.88,0.89,0.89,0.9,0.93,0.95,0.96,0.91,0.89,0.85,0.86,0.85,0.88,0.88,0.92,0.92,0.99,0.89,0.74,0.87,0.92,0.95,0.95,0.92,0.92,0.88,0.91,0.86,0.92,0.89,0.89,0.91,0.92,0.9,0.88,0.91,0.78,0.73,0.9,0.9,0.95,0.83,0.72,0.47,0.41,0.59,0.48,0.31,0.61,0.61,0.45,0.52,0.62,0.52,0.52,0.56,0.53,0.32,0.54,0.63,0.44,0.33,0.62,0.57,0.35,0.54,0.48,0.58,0.54,0.58,0.51,0.27,0.51,0.54,0.27,0.63,0.73,0.54,0.31,0.51,0.49,0.56,0.54,0.6,0.45,0.33,0.57,0.47,0.18,0.56,0.55]};
+const BASE = "https://rodriomatosg.github.io/separacion-fuentes-musicales/audio/";
+const FILES = { voz: "voz_estimada.mp3", bateria: "bateria_estimada.mp3", bajo: "bajo_estimado.mp3", resto: "resto_estimado.mp3" };
+const lanes = [...document.querySelectorAll(".lane")];
+const audios = {}, muted = {};
+let progress = 0, playing = false;
+const status = document.getElementById("status"), playBtn = document.getElementById("play"), head = document.getElementById("playhead");
+
+function draw(lane) {
+  const cv = lane.querySelector("canvas"), dpr = devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (!w) return;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  const p = PEAKS[lane.dataset.stem], n = p.length, bw = w / n;
+  ctx.fillStyle = getComputedStyle(lane).getPropertyValue("--c").trim();
+  for (let i = 0; i < n; i++) {
+    const bh = Math.max(2, p[i] * (h - 2));
+    ctx.globalAlpha = i / n < progress ? 1 : 0.5;
+    // Barras en rejilla de 2 px: aspecto de terminal
+    ctx.fillRect(Math.round(i * bw), Math.round(h / 2 - bh / 2), Math.max(1, Math.floor(bw) - 1), Math.round(bh / 2) * 2);
+  }
+  ctx.globalAlpha = 1;
+}
+function drawAll() { lanes.forEach(draw); }
+addEventListener("resize", drawAll);
+
+function ensureAudio() {
+  if (audios.voz) return;
+  for (const [k, f] of Object.entries(FILES)) {
+    const a = new Audio(BASE + f); a.preload = "auto";
+    a.addEventListener("error", fail); audios[k] = a;
+  }
+  audios.voz.addEventListener("ended", () => { stop(); progress = 0; drawAll(); });
+}
+function fail() {
+  status.textContent = "No se ha podido cargar el audio. La demo suena cuando la web está publicada.";
+  status.className = "status err"; stop();
+}
+function stop() {
+  playing = false; Object.values(audios).forEach(a => a.pause());
+  playBtn.textContent = "play"; playBtn.setAttribute("aria-label", "Reproducir la demo"); head.style.opacity = 0;
+}
+function tick() {
+  if (!playing) return;
+  const a = audios.voz; progress = a.duration ? a.currentTime / a.duration : 0;
+  const box = document.getElementById("lanes").getBoundingClientRect(), cv = lanes[0].querySelector("canvas").getBoundingClientRect();
+  head.style.left = (cv.left - box.left + progress * cv.width) + "px";
+  drawAll(); requestAnimationFrame(tick);
+}
+playBtn.addEventListener("click", async () => {
+  ensureAudio();
+  if (playing) { stop(); return; }
+  const t = audios.voz.ended ? 0 : audios.voz.currentTime;
+  try {
+    await Promise.all(Object.values(audios).map(a => { a.currentTime = t; return a.play(); }));
+    playing = true; playBtn.textContent = "stop"; playBtn.setAttribute("aria-label", "Parar la demo");
+    head.style.opacity = 1; tick();
+  } catch { fail(); }
+});
+lanes.forEach(lane => {
+  const s = lane.dataset.stem;
+  lane.setAttribute("aria-pressed", "false");
+  lane.setAttribute("aria-label", "Silenciar " + lane.querySelector(".n").textContent);
+  lane.addEventListener("click", () => {
+    ensureAudio(); muted[s] = !muted[s]; audios[s].muted = muted[s];
+    lane.classList.toggle("muted", muted[s]); lane.setAttribute("aria-pressed", String(muted[s]));
+  });
+});
+</script>
+</body>
+</html>
