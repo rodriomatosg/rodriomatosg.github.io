@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi colección · RodroMUS</title>
+<meta name="claude:search" content="Página de proyecto de un portfolio con estética de terminal oscura. Explica cómo se convirtió una colección de unas 2.000 canciones de techno en embeddings con el modelo MERT, guardados en PostgreSQL, y muestra mapas 3D interactivos de la colección y una comparación de algoritmos de clustering.">
+<meta name="description" content="Mi colección de techno de Bandcamp convertida en embeddings con MERT, guardada en PostgreSQL y explorada con mapas 3D y clustering.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/departure-mono@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/600.css">
+<style>
+  /* VOICE: la misma terminal de RodroMUS, sobria y técnica.
+     IDEA: una sesión de shell que recorre el proyecto paso a paso.
+     PICTURE: los mapas 3D de la colección, a todo el ancho de la columna.
+     COLOUR/TYPE: tokens y fuentes de la web principal (Departure Mono + IBM Plex Mono).
+     LAYOUT: columna única como el resto de la web; los mapas respiran a lo ancho. */
+  :root {
+    --text: #dfe5ec; --dim: #8f9aa8; --rule: rgba(223, 229, 236, .16);
+    --user: #7cc3e0; --path: #bba6ea; --cursor: #e9d46b; --c: #7cc3e0;
+    --pixel: "Departure Mono", ui-monospace, monospace;
+    --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  html { background: #0a0c10; }
+  body { margin: 0; min-height: 100vh; color: var(--text); font: 400 15.5px/1.65 var(--mono); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+  .bg { position: fixed; inset: 0; z-index: -2; background: url("../img/sram-stm32.jpg") center / cover no-repeat; filter: grayscale(1) contrast(1.1); }
+  .bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8,10,14,.95) 0%, rgba(8,10,14,.88) 60%, rgba(8,10,14,.7) 100%); }
+  .scan { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
+  a { color: var(--user); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--cursor); outline-offset: 2px; }
+  .term { max-width: 1040px; padding: 0 32px 64px clamp(20px, 7vw, 96px); }
+  .prompt .u { color: var(--user); } .prompt .p { color: var(--path); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<div class="scan" aria-hidden="true"></div>
+
+<main class="term">
+  <style>
+    .top { padding: 40px 0 8px; }
+    .brand { font: 400 clamp(30px, 5vw, 48px)/1 var(--pixel); color: var(--text); text-shadow: 0 0 22px rgba(223,229,236,.22); }
+    .brand:hover { text-decoration: none; }
+    .cursor { color: var(--cursor); animation: blink 1.05s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    .cmd { font: 400 17px/1.5 var(--pixel); margin: 26px 0 18px; overflow-wrap: anywhere; }
+    h1 { font: 400 clamp(32px, 5vw, 50px)/1.05 var(--pixel); margin: 0 0 12px; color: var(--c); text-wrap: balance; }
+    .sub { color: var(--dim); margin: 0 0 22px; max-width: 66ch; font-size: 16px; }
+    .links { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0 0 8px; }
+    .links a::before { content: "["; color: var(--dim); }
+    .links a::after { content: "]"; color: var(--dim); }
+    .links span { color: var(--dim); }
+  </style>
+  <header class="top">
+    <a class="brand" href="../" aria-label="Volver a RodroMUS">RodroMUS<span class="cursor" aria-hidden="true">_</span></a>
+    <p class="cmd prompt"><span class="u">rodro@mus</span>:<span class="p">~/ia_aplicada_a_musica</span>$ cd mi_coleccion</p>
+    <h1>Mi colección de techno, vista por una red neuronal</h1>
+    <p class="sub">Convertí las canciones que he ido comprando en Bandcamp en vectores con el modelo de audio MERT, las guardé en una base de datos vectorial y las exploré con reducción de dimensionalidad y clustering. Nadie le dijo al modelo qué es el techno hipnótico o el post-punk: los mapas de abajo muestran lo que encontró él solo.</p>
+    <div class="links">
+      <a href="https://bandcamp.com/r0dr0">mi colección en bandcamp</a>
+      <span>[código en github: próximamente]</span>
+    </div>
+  </header>
+
+  <style>
+    .panel { padding-top: 28px; border-top: 1px dashed var(--rule); margin-top: 32px; }
+    .panel h2 { font: 400 clamp(24px, 3.4vw, 34px)/1.1 var(--pixel); margin: 0 0 14px; color: var(--c); }
+    .panel p { max-width: 70ch; margin: 0 0 14px; }
+    .ls { font-size: 15px; margin: 6px 0 0; max-width: 680px; }
+    .ls div { display: grid; grid-template-columns: 190px minmax(0, 1fr); padding: 7px 0; border-bottom: 1px solid var(--rule); }
+    .ls span { color: var(--dim); }
+    .ls b { font: 400 18px var(--pixel); color: var(--text); }
+    @media (max-width: 600px) { .ls div { grid-template-columns: 130px minmax(0, 1fr); } }
+  </style>
+  <section class="panel" aria-labelledby="t-datos">
+    <p class="cmd prompt"><span class="u">rodro@mus</span>:<span class="p">~/mi_coleccion</span>$ cat resumen.txt</p>
+    <h2 id="t-datos">Los datos</h2>
+    <div class="ls">
+      <div><span>canciones</span><b>2.064</b></div>
+      <div><span>horas de música</span><b>≈ 193</b></div>
+      <div><span>fragmentos de 5 s</span><b>más de 130.000</b></div>
+      <div><span>números por vector</span><b>768</b></div>
+      <div><span>modelo</span><b>MERT-v1-95M</b></div>
+      <div><span>base de datos</span><b>PostgreSQL + pgvector</b></div>
+    </div>
+  </section>
+
+  <style>
+    .tree { font: 400 15px/1.8 var(--mono); margin: 0 0 18px; white-space: pre; overflow-x: auto; }
+    .tree .g { color: var(--dim); } .tree .dir { color: var(--c); } .tree .note { color: var(--dim); }
+  </style>
+  <section class="panel" aria-labelledby="t-como">
+    <p class="cmd prompt"><span class="u">rodro@mus</span>:<span class="p">~/mi_coleccion</span>$ tree proceso</p>
+    <h2 id="t-como">Cómo lo hice</h2>
+<pre class="tree"><span class="dir">proceso/</span>
+<span class="g">├──</span> 1_coleccion      <span class="note">2.081 MP3 de Bandcamp, sin duplicados ni pistas que no son música</span>
+<span class="g">├──</span> 2_metadatos      <span class="note">título, artista y álbum desde las etiquetas ID3 (mutagen)</span>
+<span class="g">├──</span> 3_trocear        <span class="note">mono, 24 kHz, ventanas de 5 s sin solapamiento (librosa)</span>
+<span class="g">├──</span> 4_mert           <span class="note">cada ventana → 12 capas del transformer → media → 768 números</span>
+<span class="g">├──</span> 5_postgresql     <span class="note">VM Ubuntu en Hyper-V, tablas canciones y segmentos, tipo vector(768)</span>
+<span class="g">└──</span> 6_analisis       <span class="note">PCA, UMAP y clustering con scikit-learn, mapas con plotly</span>
+</pre>
+    <p>Cada canción se guarda con su vector medio y cada fragmento con el suyo, así que se puede buscar tanto "canciones parecidas a esta" como "fragmentos parecidos a estos 5 segundos". El proceso completo, todo en CPU, llevó varias noches; el script se podía parar y retomar sin perder nada, porque cada canción se guardaba en una sola transacción.</p>
+  </section>
+
+  <style>
+    .map { margin: 18px 0 10px; border: 1px solid var(--rule); background: #000; }
+    .map iframe { display: block; width: 100%; height: 760px; border: 0; }
+    @media (max-width: 600px) { .map iframe { height: 520px; } }
+    .hint { font-size: 13.5px; color: var(--dim); margin: 0 0 18px; }
+  </style>
+  <section class="panel" aria-labelledby="t-mapa">
+    <p class="cmd prompt"><span class="u">rodro@mus</span>:<span class="p">~/mi_coleccion</span>$ ./mapa_coleccion</p>
+    <h2 id="t-mapa">El mapa de la colección</h2>
+    <p>Cada punto es una canción. Para dibujar 768 dimensiones en 3 primero centré los vectores (sin eso, todos apuntaban casi en la misma dirección y el mapa era una nube sin forma), los reduje a 50 con PCA y después a 3 con UMAP, que intenta que las canciones vecinas sigan siendo vecinas. Los ejes no significan nada por sí solos: lo que importa es quién está cerca de quién.</p>
+    <p>Los colores son 5 grupos encontrados con k-means. El grupo del post-punk (Grauzone, Trisomie 21, Public Image Ltd.) quedó separado del techno sin que nadie le diera etiquetas al modelo. Los nombres de los grupos los pongo escuchando sus canciones.</p>
+    <div class="map"><iframe src="mapa_coleccion.html" title="Mapa 3D interactivo de la colección, coloreado por estilo" loading="lazy"></iframe></div>
+    <p class="hint">Arrastra para girar, rueda para hacer zoom, pasa el ratón por un punto para ver la canción. En la leyenda, un clic oculta un grupo y doble clic lo deja solo.</p>
+  </section>
+
+  <style>
+    table { border-collapse: collapse; width: 100%; max-width: 720px; font-size: 15px; margin: 6px 0 18px; }
+    th { text-align: left; font-weight: 400; color: var(--dim); padding: 6px 14px 6px 0; border-bottom: 1px solid var(--rule); }
+    td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--rule); }
+    td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    tr.best td:first-child { color: var(--cursor); }
+    .scroll { overflow-x: auto; }
+  </style>
+  <section class="panel" aria-labelledby="t-algo">
+    <p class="cmd prompt"><span class="u">rodro@mus</span>:<span class="p">~/mi_coleccion</span>$ ./comparar_clustering</p>
+    <h2 id="t-algo">Cuatro algoritmos, el mismo mapa</h2>
+    <p>Probé cuatro formas distintas de agrupar, todas con 5 grupos y sobre los mismos datos de 50 dimensiones. El mapa no cambia; solo cambian los colores. Usa el desplegable de arriba a la izquierda para pasar de un algoritmo a otro.</p>
+    <div class="map"><iframe src="mapa_clustering_comparado.html" title="Mapa 3D con selector de algoritmo de clustering" loading="lazy"></iframe></div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th scope="col">Algoritmo</th><th class="n" scope="col">Silueta ↑</th><th class="n" scope="col">Davies-Bouldin ↓</th><th class="n" scope="col">Parecido a k-means (ARI)</th></tr></thead>
+        <tbody>
+          <tr><td>K-means</td><td class="n">0,072</td><td class="n">2,848</td><td class="n">1,000</td></tr>
+          <tr><td>Jerárquico (Ward)</td><td class="n">0,050</td><td class="n">3,183</td><td class="n">0,345</td></tr>
+          <tr><td>Mezcla de gaussianas</td><td class="n">0,066</td><td class="n">3,351</td><td class="n">0,512</td></tr>
+          <tr class="best"><td>Espectral</td><td class="n">0,078</td><td class="n">2,545</td><td class="n">0,379</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><b>Qué dicen los números.</b> El espectral sale ligeramente mejor en las dos métricas de calidad, y k-means va justo detrás. Pero todas las siluetas son bajas (por debajo de 0,1): la colección no está hecha de islas separadas, sino de un continuo de estilos que se van mezclando, algo lógico en una colección que es casi toda techno. Los algoritmos solo coinciden en parte (ARI entre 0,35 y 0,51), así que los bordes entre grupos son difusos y cada método los traza por un sitio distinto.</p>
+  </section>
+
+  <style>
+    .notes { list-style: none; margin: 0; padding: 0; max-width: 70ch; }
+    .notes li { padding: 12px 0; border-top: 1px solid var(--rule); }
+    .notes li::before { content: "> "; color: var(--cursor); }
+  </style>
+  <section class="panel" aria-labelledby="t-apr">
+    <p class="cmd prompt"><span class="u">rodro@mus</span>:<span class="p">~/mi_coleccion</span>$ cat aprendido.log</p>
+    <h2 id="t-apr">Lo que aprendí</h2>
+    <ul class="notes">
+      <li>Los embeddings de MERT comparten una gran componente común. Si no se centran, todas las distancias se parecen y el mapa no enseña nada.</li>
+      <li>MERT agrupa por cómo suena, no por quién firma: un mismo artista con estilos variados aparece repartido por varios grupos.</li>
+      <li>HDBSCAN, que busca zonas densas, no encontró ninguna en 50 dimensiones y lo marcó todo como ruido. Otra pista de que no hay grupos muy definidos.</li>
+      <li>Con colecciones grandes en CPU, el proceso tiene que poder pararse y seguir: una canción por transacción y comprobar la conexión antes de calcular nada.</li>
+    </ul>
+  </section>
+
+  <style>
+    .back { display: inline-block; margin-top: 40px; font: 400 17px var(--pixel); }
+    footer { margin-top: 56px; font-size: 12.5px; color: var(--dim); max-width: 70ch; }
+  </style>
+  <section class="panel" aria-labelledby="t-next">
+    <p class="cmd prompt"><span class="u">rodro@mus</span>:<span class="p">~/mi_coleccion</span>$ cat TODO</p>
+    <h2 id="t-next">Lo siguiente</h2>
+    <p>Un buscador, una especie de Shazam propio, en el que subes un fragmento de audio y te devuelve las canciones más parecidas de la colección, publicado como Space en Hugging Face. Y el repositorio con todo el código y una explicación de cada algoritmo.</p>
+    <a class="back" href="../">cd ..</a>
+  </section>
+
+  <footer>Las canciones son de sus artistas y sellos; aquí solo se muestran sus títulos y su posición en el mapa. Colección completa en <a href="https://bandcamp.com/r0dr0">bandcamp.com/r0dr0</a>.</footer>
+</main>
+</body>
+</html>

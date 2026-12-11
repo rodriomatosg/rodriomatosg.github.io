@@ -219,6 +219,16 @@
         <a href="https://huggingface.co/Romatos/unetmag-separacion-fuentes">descargar el modelo</a>
       </div>
     </article>
+
+    <article class="item">
+      <h3>mi_coleccion/</h3>
+      <p class="meta">Proyecto personal, diciembre de 2026.</p>
+      <p>Las 2.064 canciones que he ido comprando en Bandcamp, convertidas en vectores con el modelo de audio MERT y guardadas en PostgreSQL como base de datos vectorial. Con reducción de dimensionalidad y clustering, la colección se convierte en un mapa 3D que se puede recorrer, donde las canciones que suenan parecido quedan juntas.</p>
+      <div class="links">
+        <a href="coleccion/">ver el proyecto y los mapas</a>
+        <a href="https://bandcamp.com/r0dr0">mi colección en bandcamp</a>
+      </div>
+    </article>
     <a class="back" href="#" data-back>cd ..</a>
   </section>
 
@@ -311,7 +321,7 @@
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SECTIONS = { ml: "ml", musica: "musica", estudio: "estudio", sobre: "sobre" };
 const ALIASES = {
-  "1": "ml", "ml": "ml", "ia": "ml", "ia_aplicada_a_musica": "ml", "tfg": "ml",
+  "1": "ml", "ml": "ml", "ia": "ml", "ia_aplicada_a_musica": "ml", "tfg": "ml", "coleccion": "ml", "mi_coleccion": "ml",
   "2": "musica", "musica": "musica", "música": "musica", "mi_musica": "musica", "dirac": "musica",
   "3": "estudio", "estudio": "estudio", "mi_estudio": "estudio", "sintes": "estudio",
   "4": "sobre", "sobre": "sobre", "sobre_mi": "sobre", "whoami": "sobre", "contacto": "sobre"
