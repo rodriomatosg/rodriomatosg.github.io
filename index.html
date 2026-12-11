@@ -123,6 +123,18 @@
   .mixer .status { font-size: 13px; color: var(--dim); margin: 6px 0 0; }
   .mixer .status.err { color: var(--cursor); }
 
+
+  /* Vista previa clicable de un proyecto */
+  .preview { position: relative; display: block; margin: 18px 0 6px; border: 1px solid var(--rule); overflow: hidden; background: #0a0c10; }
+  .preview img { display: block; width: 100%; height: auto; transition: transform .4s ease, opacity .3s; opacity: .9; }
+  .preview:hover { text-decoration: none; border-color: var(--c); }
+  .preview:hover img { transform: scale(1.03); opacity: 1; }
+  .preview .go {
+    position: absolute; left: 16px; bottom: 14px; font: 400 16px/1 var(--pixel);
+    color: #0a0c10; background: var(--text); padding: 9px 13px;
+  }
+  .preview:hover .go { background: var(--c); }
+
   /* Música */
   .ket { font: 400 clamp(52px, 9vw, 104px)/1 var(--pixel); margin: 28px 0 22px; color: var(--text); white-space: nowrap; }
   .ket span { color: var(--resto); }
@@ -224,8 +236,12 @@
       <h3>mi_coleccion/</h3>
       <p class="meta">Proyecto personal, diciembre de 2026.</p>
       <p>Las 2.064 canciones que he ido comprando en Bandcamp, convertidas en vectores con el modelo de audio MERT y guardadas en PostgreSQL como base de datos vectorial. Con reducción de dimensionalidad y clustering, la colección se convierte en un mapa 3D que se puede recorrer, donde las canciones que suenan parecido quedan juntas.</p>
+      <a class="preview" href="coleccion/" aria-label="Abrir el mapa 3D interactivo de mi colección">
+        <img src="img/mapa_coleccion.png" alt="Mapa 3D de 2.064 canciones agrupadas por cómo suenan, en cinco colores" width="1200" height="600" loading="lazy">
+        <span class="go">./abrir_mapa_3d ▸</span>
+      </a>
       <div class="links">
-        <a href="coleccion/">ver el proyecto y los mapas</a>
+        <a href="coleccion/">cómo lo hice y qué salió</a>
         <a href="https://bandcamp.com/r0dr0">mi colección en bandcamp</a>
       </div>
     </article>
